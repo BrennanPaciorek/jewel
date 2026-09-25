@@ -1,9 +1,18 @@
 """Unit tests for Envoy REST control plane xDS cache behavior."""
 
+import hashlib
+
 import pytest
 from django.urls import reverse
 
-from aap_gateway_api.views.api.envoy.rest_control_plane import XDS_CACHE_KEY_CDS, XDS_CACHE_KEY_LDS, XDS_CACHE_KEY_SDS
+from aap_gateway_api.models.ca_certificate import CACertificate
+from aap_gateway_api.utils.xds_configs import SDS_SECRET_CONFIG_NAME
+from aap_gateway_api.views.api.envoy.rest_control_plane import XDS_CACHE_KEY_CDS, XDS_CACHE_KEY_LDS, XDS_CACHE_KEY_SDS, SecretDiscoverServiceView
+
+
+@pytest.fixture
+def secret_view():
+    return SecretDiscoverServiceView()
 
 
 @pytest.mark.django_db
@@ -185,3 +194,47 @@ def test_lds_bootstrap_recovery_path(unauthenticated_api_client, full_service_hi
     cached = cache.get(XDS_CACHE_KEY_LDS)
     assert cached is not None
     assert cached == populated_response.data
+
+
+@pytest.mark.parametrize(
+    "setup_certs",
+    [
+        pytest.param(lambda randname: None, id="no_ca_rows"),
+        pytest.param(
+            lambda randname: CACertificate.objects.create(
+                name=randname("empty_pem"),
+                pem_data="",
+                sha256=hashlib.sha256(b"").hexdigest(),
+            ),
+            id="empty_pem_data",
+        ),
+        pytest.param(
+            lambda randname: CACertificate.objects.create(
+                name=randname("whitespace_pem"),
+                pem_data="   \n\t  ",
+                sha256=hashlib.sha256(b"   \n\t  ").hexdigest(),
+            ),
+            id="whitespace_only_pem",
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_collect_db_ca_certs_no_usable_pem(secret_view, randname, setup_certs):
+    CACertificate.objects.all().delete()
+    setup_certs(randname)
+    secret = secret_view._collect_db_ca_certs()
+    assert secret["name"] == SDS_SECRET_CONFIG_NAME
+    assert "trusted_ca" not in secret["validation_context"]
+
+
+@pytest.mark.django_db
+def test_collect_db_ca_certs_with_pem_data(secret_view, randname):
+    CACertificate.objects.all().delete()
+    pem_a = "-----BEGIN CERTIFICATE-----\naaa\n-----END CERTIFICATE-----"
+    pem_b = "-----BEGIN CERTIFICATE-----\nbbb\n-----END CERTIFICATE-----"
+    CACertificate.objects.create(name=randname("ca_a"), pem_data=pem_a, sha256=hashlib.sha256(pem_a.encode()).hexdigest())
+    CACertificate.objects.create(name=randname("ca_b"), pem_data=pem_b, sha256=hashlib.sha256(pem_b.encode()).hexdigest())
+
+    secret = secret_view._collect_db_ca_certs()
+
+    assert secret["validation_context"]["trusted_ca"]["inline_string"] == f"{pem_a}\n{pem_b}"
