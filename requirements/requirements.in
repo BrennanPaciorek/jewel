@@ -10,7 +10,7 @@ grpcio
 grpcio-tools
 protobuf>=4.25.8  # CVE-2025-4565
 psycopg
-pyjwt[crypto]>=2.14.0  # AAP-78775, AAP-94853
+pyjwt>=2.13.0  # AAP-78775
 requests
 sqlparse>=0.6.0  # CVE-2026-59893 / CVE-2026-71491 / CVE-2026-54284
 uwsgi
