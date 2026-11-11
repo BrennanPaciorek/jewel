@@ -15,3 +15,4 @@ setuptools>=78.1.1      # Needed for the plumbing of the side cars, pinned for h
 setuptools_scm          # Needed for proper version string on /api/gateway/v1/ping
 docker                  # Needed for the plumbing of the side cars via Ansible
 PyYAML                  # Collection tests
+sqlean.py
