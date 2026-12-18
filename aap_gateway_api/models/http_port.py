@@ -180,6 +180,6 @@ def is_ipv6_enabled():
         v6sock.close()
         logger.debug("IPv6 is available, binding to ::")
         return True
-    except (OSError, socket.error, AttributeError):
+    except (OSError, AttributeError):
         logger.debug("IPv6 is not available, binding to 0.0.0.0")
         return False
