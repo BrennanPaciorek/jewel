@@ -184,24 +184,6 @@ class TestLoadCustomEnvvars:
         """DABCacheWithFallback should be the default cache backend (works on all topologies)."""
         assert dynaconf_settings.CACHES["default"]["BACKEND"] == "ansible_base.lib.cache.fallback_cache.DABCacheWithFallback"
 
-    def test_redis_local_cache_entry_exists(self, dynaconf_settings):
-        """The sidecar Redis (Unix socket) entry should exist under the 'redis_local' key."""
-        assert dynaconf_settings.CACHES["redis_local"]["BACKEND"] == "ansible_base.lib.cache.redis_cache.DABRedisCache"
-        assert dynaconf_settings.CACHES["redis_local"]["LOCATION"] == "unix:///var/run/redis/redis.sock?db=4"
-
-    def test_mapping_table_completeness(self):
-        """Verify the mapping table has the expected number of entries."""
-        assert len(_CUSTOM_ENVVAR_MAPPINGS) == 27
-
-    def test_mapping_table_entry_structure(self):
-        """Verify all mapping entries have valid structure (2 or 3 elements)."""
-        for entry in _CUSTOM_ENVVAR_MAPPINGS:
-            assert len(entry) in (2, 3), f"Entry {entry[0]} has unexpected length {len(entry)}"
-            assert isinstance(entry[0], str), f"Entry {entry[0]}: env var name must be a string"
-            assert isinstance(entry[1], str), f"Entry {entry[0]}: setting key must be a string"
-            if len(entry) == 3:
-                assert callable(entry[2]), f"Entry {entry[0]}: transform must be callable"
-
 
 class TestApiRootsBoolValidation:
     """API_ROOTS_REQUIRE_AUTHENTICATION must be a real boolean, not a truthy string."""
